@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi Acquisitions — Mediawan</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ======================================================
+     BARRE DE NAVIGATION
+     ====================================================== -->
+<nav class="navbar">
+  <span class="nav-brand"><img src="logo.png" alt="Mediawan" style="height:38px;width:38px;border-radius:50%;margin-right:.6rem;object-fit:cover"> SUIVI ACQUISITIONS</span>
+  <span class="nav-item active" onclick="showPage('accueil',this)"><i class="bi bi-grid me-1"></i>Accueil</span>
+  <span class="nav-item" onclick="showPage('encours',this)"><i class="bi bi-hourglass-split me-1"></i>En Cours</span>
+  <span class="nav-item" onclick="showPage('anteriorite',this)"><i class="bi bi-archive me-1"></i>Antériorité</span>
+  <span class="nav-item" onclick="showPage('annules',this)"><i class="bi bi-x-circle me-1"></i>Annulés</span>
+  <span class="nav-item" onclick="showPage('analyse',this);initPivot()"><i class="bi bi-grid-3x3-gap me-1"></i>Analyse</span>
+  <button class="btn-export" onclick="exportToExcel()"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel</button>
+  <button class="btn-new" onclick="openModal()"><i class="bi bi-plus-lg me-1"></i>Nouveau Deal</button>
+  <span id="nav-user" style="color:rgba(255,255,255,.9);font-size:.78rem;display:flex;align-items:center;gap:.4rem;margin-left:.5rem;white-space:nowrap">
+    <i class="bi bi-person-circle"></i><span id="nav-user-name"></span>
+  </span>
+  <button class="btn-export" onclick="doLogout()" style="margin-left:.25rem" title="Se déconnecter">
+    <i class="bi bi-box-arrow-right me-1"></i>Quitter
+  </button>
+</nav>
+
+<!-- ======================================================
+     PAGE : ACCUEIL / TABLEAU DE BORD
+     ====================================================== -->
+<div id="page-accueil" class="page active">
+  <div class="panel">
+    <div>
+      <div class="panel-title"><i class="bi bi-grid me-2"></i>Tableau de bord</div>
+      <small class="text-muted" id="dash-date"></small>
+    </div>
+    <div style="display:flex;gap:.5rem;align-items:center">
+      <button class="btn btn-outline-secondary btn-sm" onclick="openSettings()"><i class="bi bi-lock me-1"></i>Budgets</button>
+      <button class="btn btn-primary btn-sm" onclick="openModal()"><i class="bi bi-plus-lg me-1"></i>Nouveau Deal</button>
+    </div>
+  </div>
+
+  <!-- KPIs signés -->
+  <div class="dash-section">
+    <div class="dash-hdr"><i class="bi bi-pen-fill"></i>Activité signée en <span id="current-year" class="ms-1 text-primary"></span></div>
+    <div class="kpi-grid">
+      <div class="kpi-card ch" onclick="showPage('anteriorite',null)">
+        <div class="kpi-label" style="color:#2e7d32"><i class="bi bi-tv me-1"></i>Achats Chaînes</div>
+        <div class="kpi-num" id="b1-chaines-count" style="color:#2e7d32">0</div>
+        <div class="kpi-sub">deal(s) signé(s)</div>
+        <div class="kpi-amount" id="b1-chaines-amount" style="color:#2e7d32">0 €</div>
+      </div>
+      <div class="kpi-card pr" onclick="showPage('anteriorite',null)">
+        <div class="kpi-label" style="color:#1565c0"><i class="bi bi-film me-1"></i>Préachats</div>
+        <div class="kpi-num" id="b1-preachats-count" style="color:#1565c0">0</div>
+        <div class="kpi-sub">deal(s) signé(s)</div>
+        <div class="kpi-amount" id="b1-preachats-amount" style="color:#1565c0">0 €</div>
+      </div>
+      <div class="kpi-card td" onclick="showPage('anteriorite',null)">
+        <div class="kpi-label" style="color:#c17000"><i class="bi bi-globe me-1"></i>Acquisitions TD</div>
+        <div class="kpi-num" id="b1-td-count" style="color:#c17000">0</div>
+        <div class="kpi-sub">deal(s) signé(s)</div>
+        <div class="kpi-amount" id="b1-td-amount" style="color:#c17000">0 €</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Détail mensuel -->
+  <div class="dash-section">
+    <div class="dash-hdr"><i class="bi bi-calendar3"></i>Détail mensuel</div>
+    <div style="padding:.75rem 1rem;overflow-x:auto">
+      <table class="b2-table" style="font-size:.72rem;min-width:900px">
+        <thead id="thead-monthly"></thead>
+        <tbody id="tb-monthly"></tbody>
+      </table>
+    </div>
+  </div>
+
+
+  <!-- Tableau états en cours -->
+  <div class="dash-section">
+    <div class="dash-hdr"><i class="bi bi-hourglass-split"></i>Deals En Cours — par État et Type d'achat</div>
+    <div class="b2-wrap">
+      <table class="b2-table">
+        <thead>
+          <tr>
+            <th style="width:42%">État d'avancement</th>
+            <th><span class="badge b-ch">CHAÎNES</span></th>
+            <th><span class="badge b-pr">PRÉACHATS</span></th>
+            <th><span class="badge b-td">TD</span></th>
+            <th>TOTAL</th>
+          </tr>
+        </thead>
+        <tbody id="tb-b2"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Filtre mois — impacte tout ce qui suit -->
+  <div class="dash-section" style="border:2px solid var(--accent)">
+    <div class="dash-hdr" style="background:linear-gradient(135deg,#e3f2fd,#f0f7ff);color:var(--primary)">
+      <i class="bi bi-funnel-fill me-1" style="color:var(--accent)"></i>
+      <strong>Filtre période</strong>
+      <span style="font-weight:400;font-size:.75rem;margin-left:.5rem;color:#555">— s'applique au Suivi Budgétaire, aux Variations et aux Graphiques ci-dessous</span>
+    </div>
+    <div style="padding:.6rem 1rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+      <small style="color:#666;font-size:.75rem;white-space:nowrap;font-weight:600">Mois sélectionnés :</small>
+      <div id="dash-mois-bar" class="dash-mois-bar" style="flex:1;margin:0"></div>
+      <button class="dash-mois-btn" onclick="selectAllMois()" style="font-size:.72rem;white-space:nowrap;padding:.25rem .65rem;background:var(--primary);color:white;border-color:var(--primary)">
+        <i class="bi bi-check-all me-1"></i>Tout
+      </button>
+    </div>
+    <div id="filtre-periode-label" style="padding:.2rem 1rem .5rem;font-size:.72rem;color:var(--accent);font-weight:600"></div>
+  </div>
+
+  <!-- Suivi budgétaire -->
+  <div class="dash-section">
+    <div class="dash-hdr">
+      <i class="bi bi-cash-stack"></i>Suivi Budgétaire
+      <span id="dash-yr-lbl" class="ms-1 text-primary"></span> —
+      <small id="dash-today-lbl" style="font-weight:400;color:#555"></small>
+    </div>
+    <div class="row g-0">
+      <div class="col-md-4" style="padding:1rem;border-right:1px solid #f1f3f5">
+        <div class="sec-title" style="color:#2e7d32"><i class="bi bi-tv me-1"></i>Achats Chaînes — Budget : <span id="bkpi-chaines">-</span></div>
+        <div id="gauge-chaines" style="text-align:center;margin:.3rem 0"></div>
+        <table class="b2-table" style="font-size:.72rem">
+          <thead><tr><th>Statut</th><th style="text-align:right">Montant</th></tr></thead>
+          <tbody id="tb-budget-chaines"></tbody>
+        </table>
+      </div>
+      <div class="col-md-4" style="padding:1rem;border-right:1px solid #f1f3f5">
+        <div class="sec-title" style="color:#1565c0"><i class="bi bi-film me-1"></i>Préachats — Budget : <span id="bkpi-preachats">-</span></div>
+        <div id="gauge-preachats" style="text-align:center;margin:.3rem 0"></div>
+        <table class="b2-table" style="font-size:.72rem">
+          <thead><tr><th>Statut</th><th style="text-align:right">Montant</th></tr></thead>
+          <tbody id="tb-budget-preachats"></tbody>
+        </table>
+      </div>
+      <div class="col-md-4" style="padding:1rem">
+        <div class="sec-title" style="color:#c17000"><i class="bi bi-globe me-1"></i>Acquisitions TD — Budget : <span id="bkpi-td">-</span></div>
+        <div id="gauge-td" style="text-align:center;margin:.3rem 0"></div>
+        <table class="b2-table" style="font-size:.72rem">
+          <thead><tr><th>Statut</th><th style="text-align:right">Montant</th></tr></thead>
+          <tbody id="tb-budget-td"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graphiques -->
+  <div class="dash-section">
+    <div class="dash-hdr"><i class="bi bi-bar-chart-fill"></i>Analyses graphiques</div>
+    <div class="row g-0">
+      <div class="col-md-5" style="padding:1rem;border-right:1px solid #f1f3f5">
+        <div class="sec-title">Montant total € et Budget par Type d'achat</div>
+        <canvas id="chart-bar" height="230"></canvas>
+      </div>
+      <div class="col-md-7" style="padding:1rem">
+        <div class="sec-title">Montants par Mois et Nature</div>
+        <canvas id="chart-line" height="230"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Variation vs Budget -->
+  <div class="dash-section">
+    <div class="dash-hdr"><i class="bi bi-table"></i>Variation avec Budget</div>
+    <div class="row g-0">
+      <div class="col-md-6" style="padding:1rem;border-right:1px solid #f1f3f5">
+        <div class="sec-title">Par Nature</div>
+        <table class="b2-table" style="font-size:.75rem">
+          <thead><tr><th>Nature</th><th style="text-align:right">Réalisé</th><th style="text-align:right">Budget proratisé</th><th style="text-align:right">Var. vs proratisé</th><th style="text-align:right">Budget annuel</th></tr></thead>
+          <tbody id="tb-var-nature"></tbody>
+        </table>
+      </div>
+      <div class="col-md-6" style="padding:1rem">
+        <div class="sec-title">Par Société contractante (Chaînes)</div>
+        <table class="b2-table" style="font-size:.75rem">
+          <thead><tr><th>Société</th><th style="text-align:right">Réalisé</th><th style="text-align:right">Budget proratisé</th><th style="text-align:right">Var. vs proratisé</th><th style="text-align:right">Budget annuel</th></tr></thead>
+          <tbody id="tb-var-cess"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+
+</div>
+<!-- ======================================================
+     PAGE : EN COURS
+     ====================================================== -->
+<div id="page-encours" class="page">
+  <div class="panel">
+    <div class="panel-title"><i class="bi bi-hourglass-split me-2"></i>Deals En Cours</div>
+    <div style="display:flex;gap:.5rem;align-items:center">
+      <input type="text" id="srch-enc" class="srch" placeholder="🔍 Rechercher..." oninput="renderTable('encours')">
+      <button class="btn btn-primary btn-sm" onclick="openModal()"><i class="bi bi-plus-lg me-1"></i>Nouveau</button>
+    </div>
+  </div>
+  <div class="filter-bar">
+    <select id="f-enc-ach" onchange="renderTable('encours')">
+      <option value="">Tous les acheteurs</option>
+      <option>Sonia</option><option>Mathilde</option><option>Véronique</option>
+      <option>Raynald</option><option>Aimery</option><option>Louis</option>
+    </select>
+    <select id="f-enc-et" onchange="renderTable('encours')">
+      <option value="">Tous les états</option>
+      <option>OFFRE A FAIRE</option><option>NEGOCIATION EN COURS</option>
+      <option>NEGOCIATION AVANCEE</option><option>DM ENVOYE SIGNE</option>
+      <option>DEAL TERMINE ATTENTE SIGNATURE</option><option>A VALIDER</option>
+    </select>
+    <select id="f-enc-dist" onchange="renderTable('encours')"><option value="">Tous les distributeurs</option></select>
+  </div>
+  <div class="tabs">
+    <span class="tab active" onclick="setTab('encours','all',this)">Tous <span class="badge b-val ms-1" id="tc-enc-all">0</span></span>
+    <span class="tab" onclick="setTab('encours','chaines',this)"><span class="dot" style="background:#2e7d32"></span>Chaînes <span class="badge b-ch ms-1" id="tc-enc-ch">0</span></span>
+    <span class="tab" onclick="setTab('encours','preachats',this)"><span class="dot" style="background:#1565c0"></span>Préachats <span class="badge b-pr ms-1" id="tc-enc-pr">0</span></span>
+    <span class="tab" onclick="setTab('encours','td',this)"><span class="dot" style="background:#c17000"></span>Acq. TD <span class="badge b-td ms-1" id="tc-enc-td">0</span></span>
+  </div>
+  <div class="table-wrap" style="border-radius:0 10px 10px 10px">
+    <table>
+      <thead><tr><th>Date saisie</th><th>Type</th><th>Acheteur</th><th>Distributeur</th><th>Cessionnaire</th><th>État</th><th>Genres CSA</th><th>Montant Total</th><th>Titres</th><th>Actions</th></tr></thead>
+      <tbody id="tb-enc"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ======================================================
+     PAGE : ANTÉRIORITÉ
+     ====================================================== -->
+<div id="page-anteriorite" class="page">
+  <div class="panel">
+    <div class="panel-title" style="color:#6a1b9a"><i class="bi bi-archive me-2"></i>Antériorité</div>
+    <input type="text" id="srch-ant" class="srch" placeholder="🔍 Rechercher..." oninput="renderTable('anteriorite')">
+  </div>
+  <div class="filter-bar">
+    <select id="f-ant-ach" onchange="renderTable('anteriorite')">
+      <option value="">Tous les acheteurs</option>
+      <option>Sonia</option><option>Mathilde</option><option>Véronique</option>
+      <option>Raynald</option><option>Aimery</option><option>Louis</option>
+    </select>
+    <select id="f-ant-dist" onchange="renderTable('anteriorite')"><option value="">Tous les distributeurs</option></select>
+    <select id="f-ant-genre" onchange="renderTable('anteriorite')">
+      <option value="">Tous les genres</option>
+      <option>FILM</option><option>SERIE</option><option>TVF</option><option>DOCUMENTAIRE</option>
+      <option>TV REALITE</option><option>PROGRAMME COURT</option><option>RETRANSMISSION SPORTIVE</option>
+      <option>MAGAZINE</option><option>AUTRE</option><option>ANIMATION</option>
+    </select>
+  </div>
+  <div class="tabs">
+    <span class="tab active" onclick="setTab('anteriorite','all',this)">Tous <span class="badge b-val ms-1" id="tc-ant-all">0</span></span>
+    <span class="tab" onclick="setTab('anteriorite','chaines',this)"><span class="dot" style="background:#2e7d32"></span>Chaînes <span class="badge b-ch ms-1" id="tc-ant-ch">0</span></span>
+    <span class="tab" onclick="setTab('anteriorite','preachats',this)"><span class="dot" style="background:#1565c0"></span>Préachats <span class="badge b-pr ms-1" id="tc-ant-pr">0</span></span>
+    <span class="tab" onclick="setTab('anteriorite','td',this)"><span class="dot" style="background:#c17000"></span>Acq. TD <span class="badge b-td ms-1" id="tc-ant-td">0</span></span>
+  </div>
+  <div class="table-wrap" style="border-radius:0 10px 10px 10px">
+    <table>
+      <thead><tr><th>Date saisie</th><th>Type</th><th>Acheteur</th><th>Distributeur</th><th>Cessionnaire</th><th>Signature DM</th><th>Genres CSA</th><th>Montant Total</th><th>Titres</th><th>Actions</th></tr></thead>
+      <tbody id="tb-ant"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ======================================================
+     PAGE : ANNULÉS
+     ====================================================== -->
+<div id="page-annules" class="page">
+  <div class="panel">
+    <div class="panel-title" style="color:#b71c1c"><i class="bi bi-x-circle me-2"></i>Deals Annulés</div>
+    <input type="text" id="srch-ann" class="srch" placeholder="🔍 Rechercher..." oninput="renderTable('annules')">
+  </div>
+  <div class="tabs">
+    <span class="tab active" onclick="setTab('annules','all',this)">Tous <span class="badge b-val ms-1" id="tc-ann-all">0</span></span>
+    <span class="tab" onclick="setTab('annules','chaines',this)"><span class="dot" style="background:#2e7d32"></span>Chaînes <span class="badge b-ch ms-1" id="tc-ann-ch">0</span></span>
+    <span class="tab" onclick="setTab('annules','preachats',this)"><span class="dot" style="background:#1565c0"></span>Préachats <span class="badge b-pr ms-1" id="tc-ann-pr">0</span></span>
+    <span class="tab" onclick="setTab('annules','td',this)"><span class="dot" style="background:#c17000"></span>Acq. TD <span class="badge b-td ms-1" id="tc-ann-td">0</span></span>
+  </div>
+  <div class="table-wrap" style="border-radius:0 10px 10px 10px">
+    <table>
+      <thead><tr><th>Date saisie</th><th>Type</th><th>Acheteur</th><th>Distributeur</th><th>Cessionnaire</th><th>Titres</th><th>Actions</th></tr></thead>
+      <tbody id="tb-ann"></tbody>
+    </table>
+  </div>
+</div>
+
+
+<!-- ======================================================
+     PAGE : ANALYSE (TCD)
+     ====================================================== -->
+<div id="page-analyse" class="page">
+
+  <!-- Barre de présentation (visible uniquement en mode présentation) -->
+  <div id="pres-bar"></div>
+
+  <!-- Onglets + boutons -->
+  <div id="pivot-tabs-row" style="display:flex;align-items:center;gap:0;margin-bottom:0;border-bottom:2px solid var(--accent)">
+    <div id="pivot-tabs" style="display:flex;align-items:flex-end;gap:0;flex:1"></div>
+    <button class="btn btn-outline-secondary btn-sm" onclick="exportPivot()" style="margin-right:.5rem;font-size:.72rem">
+      <i class="bi bi-file-earmark-excel me-1"></i>Exporter
+    </button>
+    <button class="btn btn-sm" onclick="enterPresentationMode()" style="margin-right:.5rem;font-size:.72rem;background:var(--primary);color:var(--accent);border:1px solid var(--accent)">
+      <i class="bi bi-easel2 me-1"></i>Présentation
+    </button>
+  </div>
+
+  <!-- Builder -->
+  <div id="pivot-builder-wrap" style="background:white;border-radius:0 4px 4px 4px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:1rem;margin-bottom:.85rem">
+    <div id="pivot-builder"></div>
+  </div>
+
+  <!-- Tableau résultat -->
+  <div id="pivot-table-wrap" style="background:white;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:1rem">
+    <div id="pivot-table">
+      <div class="no-data" style="padding:3rem">Glissez au moins une étiquette dans Lignes ou Colonnes pour générer le tableau</div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================
+     MODAL : NOUVEAU / MODIFIER DEAL
+     ====================================================== -->
+<div class="modal fade" id="dealModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="mhdr">
+        <h5 id="modal-title"><i class="bi bi-plus-circle me-2"></i>Nouveau Deal</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="mscroll">
+        <div class="fsec deal-s">
+          <div class="sec-title"><i class="bi bi-folder2-open me-1"></i>Informations du Deal</div>
+          <div class="row g-2">
+            <div class="col-md-2"><label class="form-label">Date de saisie</label><input type="date" class="form-control" id="f-datesaisie"></div>
+            <div class="col-md-2"><label class="form-label">Acheteur *</label>
+              <select class="form-select" id="f-acheteur">
+                <option value="">--</option>
+                <option>Sonia</option><option>Mathilde</option><option>Véronique</option>
+                <option>Raynald</option><option>Aimery</option><option>Louis</option>
+              </select>
+            </div>
+            <div class="col-md-2"><label class="form-label">Type d'achat *</label>
+              <select class="form-select" id="f-typeachat" onchange="updateFormType()">
+                <option value="">--</option>
+                <option value="chaines">ACHATS CHAÎNES</option>
+                <option value="preachats">PRÉACHATS</option>
+                <option value="td">ACQUISITIONS TD</option>
+              </select>
+            </div>
+            <div class="col-md-2"><label class="form-label">Cessionnaire</label>
+              <select class="form-select" id="f-cessionnaire">
+                <option value="">--</option>
+                <option>MDW THEMA</option><option>MDW RIGHTS</option><option>THEMATICS PROD</option>
+                <option>MEDIAWAN LUX</option><option>MEDIAWAN LP</option>
+              </select>
+            </div>
+            <div class="col-md-4"><label class="form-label">État d'avancement *</label>
+              <select class="form-select" id="f-etat" onchange="updateEtatDeps();checkArchiving()">
+                <option value="">--</option>
+                <option>OFFRE A FAIRE</option><option>NEGOCIATION EN COURS</option>
+                <option>NEGOCIATION AVANCEE</option><option>DM ENVOYE SIGNE</option>
+                <option>DEAL TERMINE ATTENTE SIGNATURE</option><option>DEAL ANNULE</option>
+                <option>A VALIDER</option>
+              </select>
+            </div>
+            <div class="col-md-4"><label class="form-label">Distributeur</label><input type="text" class="form-control" id="f-distributeur"></div>
+            <div class="col-md-2"><label class="form-label">Date Signature DM</label><input type="date" class="form-control" id="f-datesigdm" disabled oninput="calcDM();checkArchiving();updateValiderBtnState()"></div>
+            <input type="hidden" id="f-anneodm">
+            <input type="hidden" id="f-moisdm">
+            <div class="col-md-2"><label class="form-label">Numéro de FA</label><input type="text" class="form-control" id="f-numfa"></div>
+            <div class="col-md-2"><label class="form-label">Numéro MF</label><input type="number" class="form-control" id="f-nummf" oninput="checkArchiving();updateValiderBtnState()"></div>
+            <div class="col-md-2 chk-col"><div class="chk-wrap"><input class="form-check-input" type="checkbox" id="f-validba" disabled><label for="f-validba">Validation BA dans MF</label></div></div>
+            <div class="col-md-2"><label class="form-label">Devise</label>
+              <select class="form-select" id="f-devise" onchange="recalcAllTitres()">
+                <option>EUR €</option><option>USD $</option><option>GBP £</option>
+              </select>
+            </div>
+            <div class="col-md-4"><label class="form-label">💶 Montant Total Deal</label><input type="text" class="form-control f-total" id="f-montanttotaldeal" readonly placeholder="Calculé automatiquement"></div>
+            <div class="col-12"><div id="taux-banner" style="display:none"></div></div>
+          </div>
+        </div>
+        <div id="valider-deal-wrap" style="display:none;margin-top:.5rem">
+          <button type="button" id="btn-valider-deal" class="btn btn-success btn-sm" onclick="validateDealFromForm()" disabled>
+            <i class="bi bi-check-circle me-1"></i>Valider le deal — Basculer en Antériorité
+          </button>
+          <small id="valider-deal-hint" class="text-muted ms-2" style="font-size:.72rem"></small>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
+          <strong style="color:var(--primary);font-size:.85rem"><i class="bi bi-film me-1"></i>Titres du Deal</strong>
+          <div style="display:flex;gap:.4rem">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openMultiCreate()" id="btn-multi-titre" disabled><i class="bi bi-grid-3x2-gap me-1"></i>Création multiple</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addTitre()" id="btn-add-titre" disabled><i class="bi bi-plus-lg me-1"></i>Ajouter un titre</button>
+          </div>
+        </div>
+        <div id="titres-container">
+          <div class="text-muted text-center py-3" id="tc-placeholder" style="font-size:.8rem">
+            <i class="bi bi-info-circle me-1"></i>Sélectionnez d'abord un type d'achat
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span id="arch-alert" class="text-success me-auto" style="font-size:.78rem;display:none"><i class="bi bi-check-circle me-1"></i>Ce deal sera archivé automatiquement</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveDeal()"><i class="bi bi-save me-1"></i>Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================
+     MODAL : DÉTAIL DEAL (lecture seule)
+     ====================================================== -->
+<div class="modal fade" id="viewModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="mhdr">
+        <h5 id="view-title"><i class="bi bi-eye me-2"></i>Détail</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="mscroll" id="view-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fermer</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-edit-view"><i class="bi bi-pencil me-1"></i>Modifier</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================
+     MODAL : PARAMÈTRES BUDGETS
+     ====================================================== -->
+<div class="modal fade" id="settingsModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="mhdr">
+        <h5><i class="bi bi-lock me-2"></i>Paramètres Budgets <span id="set-yr"></span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="mscroll" style="max-height:60vh">
+        <div class="fsec deal-s">
+          <div class="sec-title">Budgets par Type d'achat</div>
+          <div class="row g-2">
+            <div class="col-12"><label class="form-label">Budget Achats Chaînes (€)</label><input type="number" class="form-control" id="set-bud-chaines"></div>
+            <div class="col-12"><label class="form-label">Budget Préachats (€)</label><input type="number" class="form-control" id="set-bud-preachats"></div>
+            <div class="col-12"><label class="form-label">Budget TD (€)</label><input type="number" class="form-control" id="set-bud-td"></div>
+          </div>
+        </div>
+        <div class="fsec deal-s">
+          <div class="sec-title">Budgets par Société contractante (Chaînes)</div>
+          <div class="row g-2">
+            <div class="col-12"><label class="form-label">MDW THEMA (€)</label><input type="number" class="form-control" id="set-cess-MDW_THEMA"></div>
+            <div class="col-12"><label class="form-label">MDW RIGHTS (€)</label><input type="number" class="form-control" id="set-cess-MDW_RIGHTS"></div>
+            <div class="col-12"><label class="form-label">THEMATICS PROD (€)</label><input type="number" class="form-control" id="set-cess-THEMATICS_PROD"></div>
+            <div class="col-12"><label class="form-label">MEDIAWAN LUX (€)</label><input type="number" class="form-control" id="set-cess-MEDIAWAN_LUX"></div>
+            <div class="col-12"><label class="form-label">MEDIAWAN LP (€)</label><input type="number" class="form-control" id="set-cess-MEDIAWAN_LP"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveSettings()"><i class="bi bi-save me-1"></i>Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ======================================================
+     MODAL : RÉCAP DEALS
+     ====================================================== -->
+<div class="modal fade" id="recapModal" tabindex="-1">
+  <div class="modal-dialog modal-xl" style="max-width:92vw">
+    <div class="modal-content">
+      <div class="mhdr" style="flex-direction:column;gap:.5rem;padding:.85rem 1.1rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
+          <h5 id="recap-modal-title"><i class="bi bi-bar-chart-steps me-2"></i>Récap</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div id="recap-totaux" style="display:flex;gap:1.5rem"></div>
+      </div>
+      <div id="recap-filtres"></div>
+      <div class="mscroll" style="max-height:72vh;padding:.75rem 1rem" id="recap-content"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================
+     MODAL : CRÉATION MULTIPLE DE TITRES
+     ====================================================== -->
+<div class="modal fade" id="multiModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="mhdr">
+        <h5><i class="bi bi-grid-3x2-gap me-2"></i>Création multiple de titres</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="mscroll" style="max-height:80vh">
+
+        <!-- Étape 1 : Paramètres communs -->
+        <div id="multi-step1">
+          <div class="fsec deal-s">
+            <div class="sec-title"><i class="bi bi-sliders me-1"></i>Étape 1 — Paramètres communs à tous les titres</div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-2">
+                <label class="form-label">Nombre de titres *</label>
+                <input type="number" class="form-control" id="multi-nb" min="1" max="200" placeholder="Ex: 100">
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-2">
+                <label class="form-label">Genre CSA commun</label>
+                <select class="form-select" id="multi-genre">
+                  <option value="">-- Variable --</option>
+                  <option>FILM</option><option>SERIE</option><option>TVF</option>
+                  <option>DOCUMENTAIRE</option><option>TV REALITE</option>
+                  <option>PROGRAMME COURT</option><option>RETRANSMISSION SPORTIVE</option>
+                  <option>MAGAZINE</option><option>AUTRE</option><option>ANIMATION</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Type d'achat commun</label>
+                <select class="form-select" id="multi-typeacht">
+                  <option value="">-- Variable --</option>
+                  <option>ACQUISITION SIMPLE</option><option>ACCES VF</option>
+                  <option>GRATUIT</option><option>ACCES NOUVEAUX TERRITOIRE</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Chaîne commune</label>
+                <select class="form-select" id="multi-chaine">
+                  <option value="">-- Variable --</option>
+                </select>
+              </div>
+              <div class="col-md-1">
+                <label class="form-label">Format (')</label>
+                <input type="number" class="form-control" id="multi-format" placeholder="Variable">
+              </div>
+              <div class="col-md-1">
+                <label class="form-label">Nbre éps.</label>
+                <input type="number" class="form-control" id="multi-nbreeps" placeholder="Variable">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Prix unitaire commun</label>
+                <input type="number" class="form-control" id="multi-prixunit" placeholder="Variable">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Nbre MD commun</label>
+                <input type="number" class="form-control" id="multi-nbremd" placeholder="Variable">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Date début droits commune</label>
+                <input type="date" class="form-control" id="multi-dateddd">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Durée droits commune (mois)</label>
+                <input type="number" class="form-control" id="multi-dureedroits" placeholder="Variable">
+              </div>
+            </div>
+          </div>
+          <div style="text-align:right;padding:.5rem 0">
+            <button type="button" class="btn btn-primary btn-sm" onclick="buildMultiTable()">
+              <i class="bi bi-arrow-right me-1"></i>Étape suivante — Saisir les titres
+            </button>
+          </div>
+        </div>
+
+        <!-- Étape 2 : Tableau de saisie -->
+        <div id="multi-step2" style="display:none">
+          <div class="fsec deal-s mb-2">
+            <div class="sec-title"><i class="bi bi-clipboard-data me-1"></i>Étape 2 — Saisie des titres</div>
+            <p style="font-size:.78rem;color:#555;margin-bottom:.5rem">
+              <i class="bi bi-info-circle me-1"></i>
+              Vous pouvez <strong>coller directement depuis Excel</strong> — sélectionnez la première cellule d'une colonne et appuyez sur <kbd>Ctrl+V</kbd>.
+              Les colonnes grises sont pré-remplies avec les valeurs communes.
+            </p>
+          </div>
+          <div style="overflow-x:auto">
+            <table id="multi-table" style="width:100%;border-collapse:collapse;font-size:.75rem">
+              <thead id="multi-thead"></thead>
+              <tbody id="multi-tbody"></tbody>
+            </table>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.75rem">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="backToStep1()">
+              <i class="bi bi-arrow-left me-1"></i>Retour
+            </button>
+            <div style="font-size:.75rem;color:#666" id="multi-count-label"></div>
+            <button type="button" class="btn btn-success btn-sm" onclick="importMultiTitres()">
+              <i class="bi bi-check-circle me-1"></i>Créer les titres
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Conteneur des notifications toast -->
+<div class="toast-container" id="toasts"></div>
+
+<!-- ======================================================
+     ÉCRAN DE CONNEXION
+     ====================================================== -->
+<div id="login-screen" style="position:fixed;inset:0;background:linear-gradient(135deg,#1a2e4a,#2c5f8a);display:flex;align-items:center;justify-content:center;z-index:99999;">
+  <div style="background:white;border-radius:16px;padding:2.5rem 2rem;width:340px;box-shadow:0 20px 60px rgba(0,0,0,.3);">
+    <div style="text-align:center;margin-bottom:1.5rem">
+      <i class="bi bi-camera-reels-fill" style="font-size:2rem;color:#2c5f8a"></i>
+      <div style="font-weight:700;font-size:1.1rem;color:#1a2e4a;margin-top:.5rem">SUIVI ACQUISITIONS</div>
+      <div style="font-size:.8rem;color:#888;margin-top:.2rem">Mediawan</div>
+    </div>
+    <div style="margin-bottom:1rem">
+      <label style="font-size:.75rem;font-weight:600;color:#444;display:block;margin-bottom:.3rem">Qui êtes-vous ?</label>
+      <select id="login-user" class="form-select" style="font-size:.85rem">
+        <option value="">-- Sélectionnez votre prénom --</option>
+        <option>Sonia</option>
+        <option>Mathilde</option>
+        <option>Véronique</option>
+        <option>Raynald</option>
+        <option>Aimery</option>
+        <option>Louis</option>
+        <option value="__admin__">Karina (Admin)</option>
+      </select>
+    </div>
+    <div id="login-pwd-wrap" style="margin-bottom:1rem;display:none">
+      <label style="font-size:.75rem;font-weight:600;color:#444;display:block;margin-bottom:.3rem">Mot de passe admin</label>
+      <input type="password" id="login-pwd" class="form-control" style="font-size:.85rem" placeholder="••••••••" >
+    </div>
+    <div id="login-error" style="font-size:.75rem;color:#dc3545;margin-bottom:.75rem;display:none">
+      <i class="bi bi-exclamation-circle me-1"></i>Mot de passe incorrect
+    </div>
+    <button id="login-btn" class="btn btn-primary w-100" style="font-size:.85rem">
+      <i class="bi bi-box-arrow-in-right me-2"></i>Accéder
+    </button>
+  </div>
+</div>
+
+
+<!-- ======================================================
+     SCRIPTS (ordre important : data.js avant app.js)
+     ====================================================== -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- SheetJS pour l'export Excel -->
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+<script src="data.js"></script>
+<script src="pivot.js"></script>
+<script src="recap.js"></script>
+<script src="app.js"></script>
+
+
+</body>
+</html>
